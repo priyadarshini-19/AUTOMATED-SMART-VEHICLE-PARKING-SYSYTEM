@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>Smart Parking System</title>
+
+<style>
+
+:root{
+ --primary:#0072ff;
+ --secondary:#00c6ff;
+ --danger:crimson;
+ --success:green;
+ --text:#ffffff;
+}
+
+*{
+margin:0;
+padding:0;
+box-sizing:border-box;
+font-family:Segoe UI,Arial;
+}
+
+body{
+color:var(--text);
+background:url("https://images.unsplash.com/photo-1506521781263-d8422e82f27a?auto=format&fit=crop&w=1600&q=80");
+background-size:cover;
+background-attachment:fixed;
+}
+
+body::before{
+content:"";
+position:fixed;
+width:100%;
+height:100%;
+background:rgba(0,0,0,0.65);
+z-index:-1;
+}
+
+header{
+text-align:center;
+padding:20px;
+font-size:30px;
+font-weight:bold;
+}
+
+.login-box{
+width:350px;
+margin:120px auto;
+background:rgba(255,255,255,0.1);
+backdrop-filter:blur(12px);
+padding:30px;
+border-radius:15px;
+text-align:center;
+}
+
+input{
+width:95%;
+padding:10px;
+margin:10px 0;
+border-radius:8px;
+border:none;
+}
+
+button{
+padding:10px 15px;
+margin:5px;
+border:none;
+border-radius:8px;
+cursor:pointer;
+font-weight:bold;
+background:linear-gradient(45deg,var(--secondary),var(--primary));
+color:white;
+}
+
+button:hover{
+transform:scale(1.05);
+}
+
+.logout-btn{
+float:right;
+background:var(--danger);
+}
+
+#parkingSystem{
+display:none;
+margin:30px;
+padding:25px;
+background:rgba(255,255,255,0.1);
+backdrop-filter:blur(10px);
+border-radius:15px;
+}
+
+table{
+width:100%;
+border-collapse:collapse;
+margin-top:20px;
+}
+
+th,td{
+padding:10px;
+text-align:center;
+}
+
+th{
+background:var(--primary);
+}
+
+.occupied-row{
+background:rgba(255,0,0,0.3);
+}
+
+.free-row{
+background:rgba(0,255,0,0.3);
+}
+
+.slot-container{
+display:flex;
+flex-wrap:wrap;
+gap:15px;
+justify-content:center;
+margin-top:20px;
+}
+
+.slot{
+width:120px;
+padding:20px;
+border-radius:10px;
+text-align:center;
+font-weight:bold;
+}
+
+.available{background:green;}
+.occupied{background:red;}
+
+</style>
+</head>
+
+<body>
+
+<header>🚗 Smart Parking System</header>
+
+<div class="login-box" id="loginBox">
+
+<h2>Login</h2>
+
+<form onsubmit="login(event)">
+
+<input type="text" id="username" placeholder="Username" required>
+
+<input type="password" id="password" placeholder="Password" required>
+
+<button type="submit">Login</button>
+
+<p id="error"></p>
+
+</form>
+
+</div>
+
+<div id="parkingSystem">
+
+<button class="logout-btn" onclick="logout()">Logout</button>
+
+<h2 style="text-align:center">Parking Control Panel</h2>
+
+<form id="parkingForm" style="text-align:center">
+
+<input
+type="text"
+id="vehicleNumber"
+placeholder="Enter Vehicle Number"
+required>
+
+<button type="submit">Park Vehicle</button>
+
+<button type="button" onclick="freeSlot()">Free Slot</button>
+
+<button type="button" onclick="exportToCSV()">Export CSV</button>
+
+</form>
+
+<table id="parkingTable">
+
+<tr>
+<th>Slot</th>
+<th>Vehicle</th>
+<th>Status</th>
+<th>Date</th>
+<th>Entry Time</th>
+<th>Exit Time</th>
+<th>Price ₹</th>
+</tr>
+
+</table>
+
+<h3 style="text-align:center;margin-top:20px;">Parking Slots</h3>
+
+<div class="slot-container" id="slots"></div>
+
+</div>
+
+<script>
+
+const table=document.getElementById("parkingTable")
+const slots=document.getElementById("slots")
+
+let TOTAL_SLOTS=10
+
+function login(e){
+
+e.preventDefault()
+
+let user=document.getElementById("username").value.trim()
+let pass=document.getElementById("password").value.trim()
+
+if(user && pass){
+
+document.getElementById("loginBox").style.display="none"
+document.getElementById("parkingSystem").style.display="block"
+
+initializeSlots()
+
+}else{
+
+document.getElementById("error").innerText="Enter Username & Password"
+
+}
+
+}
+
+function logout(){
+location.reload()
+}
+
+function initializeSlots(){
+
+slots.innerHTML=""
+
+for(let i=1;i<=TOTAL_SLOTS;i++){
+
+let div=document.createElement("div")
+
+div.className="slot available"
+div.id="Slot-"+i
+div.innerText="Slot "+i+"\nAvailable"
+
+slots.appendChild(div)
+
+}
+
+}
+
+function getDate(){
+
+return new Date().toLocaleDateString()
+
+}
+
+function getTime(){
+
+return new Date().toLocaleTimeString()
+
+}
+
+function calculatePrice(entry,exit){
+
+let diff=(exit-entry)/(1000*60)
+
+return Math.max(1,Math.round(diff*(50/60)))
+
+}
+
+document.getElementById("parkingForm").addEventListener("submit",function(e){
+
+e.preventDefault()
+
+let vehicle=document.getElementById("vehicleNumber").value.trim()
+
+let slotNumber=null
+
+for(let i=1;i<=TOTAL_SLOTS;i++){
+
+let slot=document.getElementById("Slot-"+i)
+
+if(slot.classList.contains("available")){
+
+slotNumber=i
+break
+
+}
+
+}
+
+if(!slotNumber){
+
+alert("Parking Full")
+return
+
+}
+
+let entryTime=Date.now()
+
+let row=table.insertRow()
+
+row.setAttribute("data-slot",slotNumber)
+row.setAttribute("data-entry",entryTime)
+
+row.insertCell(0).innerText=slotNumber
+row.insertCell(1).innerText=vehicle
+row.insertCell(2).innerText="Occupied"
+row.insertCell(3).innerText=getDate()
+row.insertCell(4).innerText=getTime()
+row.insertCell(5).innerText="-"
+row.insertCell(6).innerText="-"
+
+row.className="occupied-row"
+
+let slotDiv=document.getElementById("Slot-"+slotNumber)
+
+slotDiv.className="slot occupied"
+slotDiv.innerText="Slot "+slotNumber+"\nOccupied"
+
+document.getElementById("vehicleNumber").value=""
+
+})
+
+function freeSlot(){
+
+let vehicle=prompt("Enter Vehicle Number")
+
+if(!vehicle) return
+
+let rows=table.querySelectorAll("tr[data-slot]")
+
+rows.forEach(row=>{
+
+if(row.cells[1].innerText===vehicle &&
+row.cells[2].innerText==="Occupied"){
+
+let slot=row.getAttribute("data-slot")
+
+let exit=Date.now()
+
+let entry=parseInt(row.getAttribute("data-entry"))
+
+let price=calculatePrice(entry,exit)
+
+row.cells[2].innerText="Free"
+row.cells[5].innerText=getTime()
+row.cells[6].innerText=price
+
+row.className="free-row"
+
+let slotDiv=document.getElementById("Slot-"+slot)
+
+slotDiv.className="slot available"
+slotDiv.innerText="Slot "+slot+"\nAvailable"
+
+alert("Slot "+slot+" Freed\nParking Charge: ₹"+price)
+
+}
+
+})
+
+}
+
+function exportToCSV(){
+
+let rows=document.querySelectorAll("table tr")
+
+let csv=[]
+
+rows.forEach(row=>{
+
+let cols=row.querySelectorAll("td,th")
+
+let data=[]
+
+cols.forEach(col=>data.push(col.innerText))
+
+csv.push(data.join(","))
+
+})
+
+let blob=new Blob([csv.join("\n")],{type:"text/csv"})
+
+let link=document.createElement("a")
+
+link.href=URL.createObjectURL(blob)
+
+link.download="parking_data.csv"
+
+link.click()
+
+}
+
+</script>
+
+</body>
+</html>
